@@ -24,7 +24,7 @@ MONTH_NAMES = {"oct": "October", "nov": "November", "dec": "December", "jan": "J
 WB_MONTH = {m: m.capitalize() for m in MONTHS}
 
 # A month counts as published for a fiscal year when every workbook of that year has it, except at most this many.
-# (In FY2026 the GSA workbook has no January or February; one straggler must not hold up the email forever, and the
+# (In FY2026 the GSA workbook is missing January and February; one straggler must not hold up the email forever, and the
 # email names any workbook that is missing the month.)
 MAX_MISSING_WORKBOOKS = 2
 

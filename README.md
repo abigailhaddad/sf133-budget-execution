@@ -17,6 +17,7 @@ The SF-133 (Report on Budget Execution and Budgetary Resources) for every federa
 - Dataset card: [make_card.py](make_card.py) from [dataset_card/](dataset_card/)
 - Checks on the published build: [evidence/](evidence/)
 - Email: [.github/workflows/sf133_digest.yml](.github/workflows/sf133_digest.yml) runs [sf133_digest/](sf133_digest/)
+- Email wording (topic name, subject, every sentence of the email and the methods page): [sf133_digest/text.yaml](sf133_digest/text.yaml)
 - Full rebuild and operator notes: [HANDOFF.md](HANDOFF.md); earlier mistakes to watch for: [docs/HISTORY.md](docs/HISTORY.md)
 
 ## Running locally

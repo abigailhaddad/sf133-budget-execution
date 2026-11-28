@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 from . import data, facts, posts, render
+from .text import t
 
 MAX_AGE_DAYS = 14
 
@@ -94,7 +95,7 @@ def main(argv=None) -> int:
     log({"file": str(a.out / f"{ed}_sf133.md"), "subject": e["subject"]})
     if a.mode != "dry-run":
         from topic_mail import send
-        subject = ("[Example] " if a.example else "") + e["subject"]
+        subject = (t("example_prefix") if a.example else "") + e["subject"]
         edition = ed + ("-example" if a.example else "")
         r = send(posts.TOPIC, subject[:250], e["body"], edition=edition, mode=a.mode, preview_to=a.preview_to or None)
         log({"topic": posts.TOPIC, "edition": edition, **{x: r.get(x) for x in ("action", "id", "status")}})

@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from sf133_digest import data, facts, methods, posts, render, run  # noqa: E402
+from sf133_digest.text import TOPIC  # noqa: E402
 
 B = 1e9
 
@@ -195,7 +196,7 @@ def test_posts_roundtrip(tmp_path):
     posts.write_post(tmp_path, "2026-11-01", "Subject", "Body\n", sent_at="2027-01-20T12:00:00Z")
     assert posts.posted_editions(tmp_path) == ["2026-11"]
     text = (tmp_path / "posts" / "sf133" / "2026-11-01.md").read_text()
-    assert 'topic: "Federal budget execution (SF-133)"' in text and "slug: sf133" in text
+    assert f'topic: "{TOPIC}"' in text and "slug: sf133" in text
 
 
 def test_committed_methods_match_module():
