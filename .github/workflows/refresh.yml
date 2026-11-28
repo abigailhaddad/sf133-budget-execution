@@ -30,6 +30,7 @@ on:
 
 permissions:
   contents: read
+  issues: write   # open/comment an issue when a run fails
 
 concurrency:
   group: refresh-sf133
@@ -135,3 +136,13 @@ jobs:
           PY
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or comment on issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          title="Refresh SF-133 failed"
+          body="Run failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. check_updates exits 1 on a page problem, 2 if MAX.gov refused a request (do not retry from that address today), 3 on robots; rebuild_changed exits 1 if the row guard objects. Nothing is published unless every step before Publish passed."
+          num=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number -q '.[0].number')
+          if [ -n "$num" ]; then gh issue comment "$num" -R "$GITHUB_REPOSITORY" --body "$body"; else gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi

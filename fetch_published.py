@@ -16,6 +16,13 @@ from pathlib import Path
 from huggingface_hub import HfApi, hf_hub_download
 from huggingface_hub.utils import EntryNotFoundError, RepositoryNotFoundError
 
+from hf_retry import hf_retry
+
+try:
+    from huggingface_hub.errors import LocalEntryNotFoundError
+except ImportError:  # old huggingface_hub
+    from huggingface_hub.utils import LocalEntryNotFoundError
+
 REPO_ID = os.environ.get("SF133_HF_REPO", "abigailhaddad/sf133-budget-execution")
 FILES = {"data/sf133_lines.parquet": "sf133_lines.parquet",
          "data/sf133_accounts.parquet": "sf133_accounts.parquet",
@@ -36,14 +43,18 @@ def main():
     except RepositoryNotFoundError:
         raise SystemExit(f"{REPO_ID} does not exist yet. Build and publish it by hand first (HANDOFF.md).") from None
     for remote, local in FILES.items():
-        p = hf_hub_download(REPO_ID, remote, repo_type="dataset", revision=sha, token=token)
+        p = hf_retry(hf_hub_download, REPO_ID, remote, repo_type="dataset", revision=sha, token=token)
         shutil.copyfile(p, out / local)
         print(f"{local}: {(out / local).stat().st_size / 1e6:.1f} MB")
     try:
-        p = hf_hub_download(REPO_ID, STATE[0], repo_type="dataset", revision=sha, token=token)
+        p = hf_retry(hf_hub_download, REPO_ID, STATE[0], repo_type="dataset", revision=sha, token=token)
         shutil.copyfile(p, out / STATE[1])
         print("source_state.json: found")
-    except EntryNotFoundError:
+    except EntryNotFoundError as e:
+        # hf_hub_download raises LocalEntryNotFoundError, a subclass, on a 429/5xx/timeout with nothing
+        # cached. That is not "no state yet": stop rather than check OMB against an empty state.
+        if isinstance(e, LocalEntryNotFoundError):
+            raise
         print("source_state.json: none yet (first run)")
     (out / "revision.txt").write_text(sha)
     print("revision", sha)

@@ -17,6 +17,8 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
+from hf_retry import hf_retry
+
 REPO_ID = os.environ.get("SF133_HF_REPO", "abigailhaddad/sf133-budget-execution")
 BUILD = Path(os.environ.get("SF133_BUILD", "build"))
 PUB = Path(os.environ.get("SF133_PUB", "pub"))
@@ -101,7 +103,9 @@ def main():
                + ", ".join(f"FY{y}" for y in r["years_changed"]))
     # Refuse to overwrite a commit somebody else made after we downloaded the published files.
     parent = (PUB / "revision.txt").read_text().strip() if (PUB / "revision.txt").exists() else None
-    api.create_commit(REPO_ID, repo_type="dataset", operations=ops, commit_message=msg, parent_commit=parent)
+    # A retry after a 5xx whose commit did land fails on parent_commit (not retried), so it can't commit twice.
+    hf_retry(api.create_commit, REPO_ID, repo_type="dataset", operations=ops, commit_message=msg,
+             parent_commit=parent)
     print("committed")
 
 
@@ -124,9 +128,10 @@ def publish_state_only(changes_json, upload):
         print("dry run: nothing uploaded (add --upload to commit)")
         return
     parent = (PUB / "revision.txt").read_text().strip() if (PUB / "revision.txt").exists() else None
-    HfApi().create_commit(REPO_ID, repo_type="dataset", commit_message="Refresh check: record source versions",
-                          operations=[CommitOperationAdd(path_in_repo="state/source_state.json", path_or_fileobj=str(tmp))],
-                          parent_commit=parent)
+    hf_retry(HfApi().create_commit, REPO_ID, repo_type="dataset",
+             commit_message="Refresh check: record source versions",
+             operations=[CommitOperationAdd(path_in_repo="state/source_state.json", path_or_fileobj=str(tmp))],
+             parent_commit=parent)
     print("committed")
 
 
