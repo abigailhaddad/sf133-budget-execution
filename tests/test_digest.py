@@ -252,3 +252,9 @@ def test_methods_copies_nothing_from_the_rules_code():
     copied = sorted(s for s in _rule_strings(METHODS_RULES)
                     if re.search(r"(?<!\w)" + re.escape(s.lower()) + r"(?!\w)", prose))
     assert not copied, copied
+
+
+def test_methods_parentheses_balance():
+    """A bullet once lost the ")" after its link; the page showed "(sf133_digest/facts.py" with no closing bracket."""
+    prose = re.sub(r"\]\([^)]*\)", "]", (ROOT / "methods/sf133.md").read_text(encoding="utf-8"))
+    assert prose.count("(") == prose.count(")")

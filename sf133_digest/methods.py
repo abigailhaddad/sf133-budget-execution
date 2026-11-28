@@ -24,7 +24,7 @@ obligations, outlays, balances and pace of spending moved most against the same 
 workbooks by [the weekly refresh]({G}/.github/workflows/refresh.yml)
 - Accounts and report lines: [sf133_digest/data.py]({G}/sf133_digest/data.py)
 - Selection: the largest changes from a year earlier, with floors so a small base can't make a big story \
-([sf133_digest/facts.py]({G}/sf133_digest/facts.py)
+([sf133_digest/facts.py]({G}/sf133_digest/facts.py))
 - Writing: code only ([sf133_digest/render.py]({G}/sf133_digest/render.py))
 - Checks: the email is stopped if it names a cause the reports don't give, or puts more than one number in the opening \
 ([sf133_digest/render.py]({G}/sf133_digest/render.py)); a month is sent once, and never late \
