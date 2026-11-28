@@ -29,6 +29,8 @@ workbooks by [the weekly refresh]({G}/.github/workflows/refresh.yml)
 - Checks: the email is stopped if it names a cause the reports don't give, or puts more than one number in the opening \
 ([sf133_digest/render.py]({G}/sf133_digest/render.py)); a month is sent once, and never late \
 ([sf133_digest/run.py]({G}/sf133_digest/run.py))
+- Caveat: the reports give amounts, not reasons, so the email says up or down and by how much but not why
+- Caveat: the newest month is the first version OMB posted, which OMB can still revise
 """
 
 
