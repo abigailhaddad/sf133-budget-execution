@@ -9,8 +9,9 @@ from pathlib import Path
 
 SITE = "https://data-stories.abigailhaddad.com"
 SLUG = "sf133"
+REPO = "https://github.com/abigailhaddad/sf133-budget-execution"   # the one place the repo URL is written
 
-G = "https://github.com/abigailhaddad/sf133-budget-execution/blob/main"
+G = f"{REPO}/blob/main"
 OMB = "https://portal.max.gov/portal/document/SF133/Budget/FACTS%20II%20-%20SF%20133%20Report%20on%20Budget%20Execution%20and%20Budgetary%20Resources.html"
 
 # One sentence and a bullet per step, each linking to the file that does it. Thresholds and line numbers stay in the
@@ -35,7 +36,7 @@ workbooks by [the weekly refresh]({G}/.github/workflows/refresh.yml)
 
 
 def footer() -> str:
-    return f"How this is made, and past editions: {SITE}/{SLUG}/#how"
+    return f"[How this is made]({SITE}/{SLUG}/#how) · [Code]({REPO})"
 
 
 def text() -> str:

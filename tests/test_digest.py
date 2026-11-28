@@ -87,6 +87,9 @@ def test_floors_lead_and_tiny_base():
     body = render.body(f)
     assert body.splitlines()[0].startswith("The biggest change")
     assert "Big Fund (Treasury, 20-4444)" in body
+    assert body.rstrip().splitlines()[-1] == methods.footer()   # one footer line, last
+    assert methods.footer() == ("[How this is made](https://data-stories.abigailhaddad.com/sf133/#how) · "
+                                "[Code](https://github.com/abigailhaddad/sf133-budget-execution)")
     assert "has recorded no obligations" in body or "has paid out nothing" in body
 
 

@@ -181,7 +181,7 @@ def body(f: dict) -> str:
     out += pace(f)
     out += section(f, "unobligated")
     out += accounts_in_one_year(f)
-    out += [f"*{caveat(f)}*", "", files_line(f), "", f"*{footer()}*"]
+    out += [f"*{caveat(f)}*", "", files_line(f), "", footer()]
     text = "\n".join(out) + "\n"
     check_words(text, f)
     check_lead(out[0])
