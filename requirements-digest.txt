@@ -1,0 +1,9 @@
+# The Federal budget execution (SF-133) email (sf133_digest/, .github/workflows/sf133_digest.yml).
+# Separate from requirements.txt, which is the refresh pipeline's.
+pandas>=2.2
+pyarrow>=15
+duckdb>=1.0
+openpyxl>=3.1
+huggingface_hub>=0.24
+pytest>=8
+topic-mail @ git+https://github.com/abigailhaddad/topic-mail@dcd7fd5

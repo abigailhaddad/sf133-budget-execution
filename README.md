@@ -7,6 +7,7 @@ the workbooks' `Raw Data` sheets into one table, checks it against the source, a
 - Dataset: https://huggingface.co/datasets/abigailhaddad/sf133-budget-execution
 - Browse it: https://sf133-budget-execution.abigailhaddad.com
 - Dataset card: written from `dataset_card/README.template.md` and the tables by `make_card.py`
+- Monthly email: [sf133_digest/](sf133_digest/), the "Federal budget execution (SF-133)" topic of Federal Data Stories; how it is made: [methods/sf133.md](methods/sf133.md)
 - Operator guide: [HANDOFF.md](HANDOFF.md). Earlier mistakes to watch for: [docs/HISTORY.md](docs/HISTORY.md)
 
 A weekly GitHub Action (`refresh.yml`) checks OMB's pages and refreshes the data without anyone running a script. It needs the repository variable `SF133_OVERRIDE_ROBOTS` set to `yes`, because MAX.gov's robots.txt disallows automated access. See [HANDOFF.md](HANDOFF.md). The manual route below always works.
