@@ -24,7 +24,8 @@ The SF-133 (Report on Budget Execution and Budgetary Resources) for every federa
 ```bash
 pip install -r requirements.txt -r requirements-digest.txt
 python3 -m pytest -q tests                      # no network
-python -m sf133_digest.run --mode dry-run --out out/  # builds the email, sends nothing
+python -m sf133_digest.run --mode dry-run --out out/  # sends nothing; builds the email only for a new month,
+                                                # or add --month YYYY-MM
 ```
 
 ## License
