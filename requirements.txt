@@ -5,4 +5,4 @@ pyarrow>=15
 huggingface_hub>=0.24
 pytest>=8
 pyyaml>=6
-topic-mail @ git+https://github.com/abigailhaddad/topic-mail@3d09370   # the email tests import it
+topic-mail @ git+https://github.com/abigailhaddad/topic-mail@3d09370028740339283578e4c96206193b0f730a   # the email tests import it
