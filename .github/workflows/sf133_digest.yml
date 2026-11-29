@@ -98,3 +98,22 @@ jobs:
             git fetch origin main && git rebase origin/main || { git rebase --abort; exit 1; }
           done
           exit 1
+
+  # A separate job so it also runs when digest hits its timeout (that run ends "cancelled", which a failure() step
+  # inside the job never sees). Copied from ota-watch. Automatic runs (schedule, workflow_run) and manual draft runs
+  # only: dry-run and example dispatches are tests and open no issue.
+  notify:
+    needs: digest
+    if: ${{ always() && (needs.digest.result == 'failure' || needs.digest.result == 'cancelled') && (github.event_name == 'schedule' || github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && !inputs.example && inputs.mode != 'dry-run')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or comment on issue on failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="SF-133 email run failed"
+          body="Run ${{ needs.digest.result }} (${{ github.event_name }}): $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          num=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number -q '.[0].number')
+          if [ -n "$num" ]; then gh issue comment "$num" -R "$GITHUB_REPOSITORY" --body "$body"; else gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi
