@@ -13,7 +13,6 @@ repo_url: https://github.com/abigailhaddad/sf133-budget-execution
 text:
   subject: "OMB's {label} budget execution reports are out"
   example_prefix: "[Example] "
-  footer: "[How this is made]({site}/{slug}/#how) · [Code]({repo})"
   measure_name:
     obligations: Obligations
     outlays: Gross outlays

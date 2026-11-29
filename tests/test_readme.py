@@ -1,31 +1,14 @@
 """README.md stays short enough not to go out of date: no model ids, no dollar amounts, no numbers outside links
-and code, and it links the Hugging Face dataset and the website. Every relative link points at a file that exists."""
-import re
+and code; it links the Hugging Face dataset and the website, and every relative link points at a file that exists."""
 from pathlib import Path
 
+from topic_mail import checks
+
 ROOT = Path(__file__).resolve().parents[1]
-README = (ROOT / "README.md").read_text(encoding="utf-8")
+MUST_LINK = ["https://huggingface.co/datasets/abigailhaddad/sf133-budget-execution",
+             "https://data-stories.abigailhaddad.com/sf133/"]
 ALLOWED_NUMBERS = {"133"}   # the form's name, SF-133
 
 
-def _prose(md):
-    md = re.sub(r"```.*?```", " ", md, flags=re.S)       # code blocks
-    md = re.sub(r"`[^`]*`", " ", md)                     # inline code
-    return re.sub(r"\[[^\]]*\]\([^)]*\)", " ", md)          # links, text and target
-
-
-def test_readme_has_no_model_id_dollars_or_numbers():
-    assert "claude-" not in README.lower()
-    assert not re.search(r"\$\s?\d", README)
-    assert set(re.findall(r"\d[\d,.]*", _prose(README))) <= ALLOWED_NUMBERS
-
-
-def test_readme_links_the_data_and_the_website():
-    assert "https://huggingface.co/datasets/abigailhaddad/sf133-budget-execution" in README
-    assert "https://data-stories.abigailhaddad.com/sf133/" in README
-
-
-def test_readme_relative_links_exist():
-    for target in re.findall(r"\]\(([^)#]+)\)", README):
-        if not re.match(r"[a-z]+:", target):
-            assert (ROOT / target).exists(), target
+def test_readme():
+    assert not checks.readme_problems(ROOT / "README.md", must_link=MUST_LINK, allowed_numbers=ALLOWED_NUMBERS)

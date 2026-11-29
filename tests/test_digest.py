@@ -1,5 +1,4 @@
 """Tests for the SF-133 email (sf133_digest/). Made-up lines; no network, no Buttondown."""
-import ast
 import re
 import sys
 from pathlib import Path
@@ -10,8 +9,10 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from sf133_digest import data, facts, methods, posts, render, run  # noqa: E402
-from sf133_digest.text import TOPIC  # noqa: E402
+from topic_mail import checks, how_url, posts  # noqa: E402
+
+from sf133_digest import data, facts, methods, render, run  # noqa: E402
+from sf133_digest.text import REPO, TOPIC  # noqa: E402
 
 B = 1e9
 
@@ -88,9 +89,7 @@ def test_floors_lead_and_tiny_base():
     body = render.body(f)
     assert body.splitlines()[0].startswith("The biggest change")
     assert "Big Fund (Treasury, 20-4444)" in body
-    assert body.rstrip().splitlines()[-1] == methods.footer()   # one footer line, last
-    assert methods.footer() == ("[How this is made](https://data-stories.abigailhaddad.com/sf133/#how) · "
-                                "[Code](https://github.com/abigailhaddad/sf133-budget-execution)")
+    assert not checks.footer_problems(body, how_url(methods.SLUG), REPO, claude=False)   # one footer line, last
     assert "has recorded no obligations" in body or "has paid out nothing" in body
 
 
@@ -192,11 +191,12 @@ def test_money():
     assert render.money(-50.3e9) == "$50.3 billion"
 
 
-def test_posts_roundtrip(tmp_path):
-    posts.write_post(tmp_path, "2026-11-01", "Subject", "Body\n", sent_at="2027-01-20T12:00:00Z")
-    assert posts.posted_editions(tmp_path) == ["2026-11"]
-    text = (tmp_path / "posts" / "sf133" / "2026-11-01.md").read_text()
-    assert f'topic: "{TOPIC}"' in text and "slug: sf133" in text
+def test_posts(tmp_path):
+    """A sent edition's post, written the way run.py writes it, meets the hub's contract, and so do the committed ones."""
+    posts.write_post(tmp_path, TOPIC, methods.SLUG, "2026-11-01", "Subject", "Body\n", sent_at="2027-01-20T12:00:00Z")
+    assert not checks.post_problems(tmp_path, {methods.SLUG: TOPIC}, monthly=[methods.SLUG])
+    assert not checks.post_problems(ROOT, {methods.SLUG: TOPIC}, monthly=[methods.SLUG])
+    assert [w[:7] for w in posts.posted_weeks(tmp_path, methods.SLUG, monthly=True)] == ["2026-11"]
 
 
 def test_committed_methods_match_module():
@@ -210,52 +210,9 @@ METHODS_RULES = [ROOT / f for f in ("sf133_digest/facts.py", "sf133_digest/rende
 METHODS_ALLOWED_NUMBERS = {"133"}   # the form's name, SF-133, not a setting
 
 
-def _rule_strings(paths):
-    """What a methods page could copy from the rules code: every string in a module-level constant (term lists,
-    labels, settings) and every regex pattern, plus each plain-words alternative inside a pattern ("not awarded" in
-    r"not (?:been )?awarded|..."). Left out: URLs, strings under 8 characters, and single words under 12 (common
-    words such as "contracts" would match any description)."""
-    out = set()
-    for p in paths:
-        tree = ast.parse(p.read_text(encoding="utf-8"))
-        found = []
-        for n in tree.body:
-            if isinstance(n, (ast.Assign, ast.AnnAssign)):
-                targets = n.targets if isinstance(n, ast.Assign) else [n.target]
-                if any(isinstance(t, ast.Name) and t.id.isupper() for t in targets) and n.value is not None:
-                    found += [c.value for c in ast.walk(n.value) if isinstance(c, ast.Constant) and isinstance(c.value, str)]
-        for n in ast.walk(tree):
-            if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name)
-                    and n.func.value.id == "re" and n.args and isinstance(n.args[0], ast.Constant)
-                    and isinstance(n.args[0].value, str)):
-                found.append(n.args[0].value)
-        for s in found:
-            for piece in [s] + s.split("|"):
-                piece = re.sub(r"\\b|\(\?:|[()?]", "", piece).strip()
-                if len(piece) < 8 or piece.startswith("http") or "\n" in piece:
-                    continue
-                if re.fullmatch(r"\w+", piece) and len(piece) < 12:
-                    continue
-                out.add(piece)
-    return out
-
-
-def test_methods_has_no_model_id_or_dollars():
-    md = (ROOT / "methods/sf133.md").read_text(encoding="utf-8")
-    assert "claude-" not in md.lower()
-    assert not re.search(r"\$\s?\d", md)
-
-
-def test_methods_has_no_numbers_outside_links():
-    prose = re.sub(r"\[[^\]]*\]\([^)]*\)", " ", (ROOT / "methods/sf133.md").read_text(encoding="utf-8"))
-    assert set(re.findall(r"\d[\d,.]*", prose)) <= METHODS_ALLOWED_NUMBERS
-
-
-def test_methods_copies_nothing_from_the_rules_code():
-    prose = re.sub(r"\]\([^)]*\)", "]", (ROOT / "methods/sf133.md").read_text(encoding="utf-8")).lower()
-    copied = sorted(s for s in _rule_strings(METHODS_RULES)
-                    if re.search(r"(?<!\w)" + re.escape(s.lower()) + r"(?!\w)", prose))
-    assert not copied, copied
+def test_methods_page_hard_codes_nothing_that_drifts():
+    assert not checks.methods_problems(ROOT / "methods" / "sf133.md", allowed_numbers=METHODS_ALLOWED_NUMBERS,
+                                       forbidden=checks.rule_strings(METHODS_RULES))
 
 
 def test_methods_parentheses_balance():

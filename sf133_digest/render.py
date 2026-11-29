@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import re
 
+from topic_mail import footer, how_url
+
 from . import data
-from .methods import footer
-from .text import TEXT, count, t
+from .methods import SLUG
+from .text import REPO, TEXT, count, t
 
 OMB_URL = "https://portal.max.gov/portal/document/SF133/Budget/"
 
@@ -167,7 +169,7 @@ def body(f: dict) -> str:
     out += pace(f)
     out += section(f, "unobligated")
     out += accounts_in_one_year(f)
-    out += [f"*{caveat(f)}*", "", files_line(f), "", footer()]
+    out += [f"*{caveat(f)}*", "", files_line(f), "", footer(how_url(SLUG), REPO, claude=False)]
     text = "\n".join(out) + "\n"
     check_words(text, f)
     check_lead(out[0])
