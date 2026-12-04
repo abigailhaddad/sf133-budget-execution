@@ -122,12 +122,13 @@ def test_pace_against_own_history():
     rows = []
     for fy in (2023, 2024, 2025):
         rows += account(fy, "04", "4505", 0.75 * B, 1 * B, 0.25 * B, 0.7 * B, title="Revolving Fund", agency="Legislative Branch")
-    rows += account(2026, "04", "4505", 1.4 * B, 15 * B, 13.6 * B, 1.3 * B, title="Revolving Fund", agency="Legislative Branch")
+    rows += account(2026, "04", "4505", 1.4 * B, 4 * B, 2.0 * B, 1.3 * B, title="Revolving Fund", agency="Legislative Branch")
     f = facts.compute(frame(rows), 2026, "sep")
     slow = f["sections"]["pace"]["slow"]
     assert slow and slow[0]["k"] == "04|4505" and slow[0]["years"] == [2023, 2024, 2025]
     body = render.body(f)
-    assert "has obligated 9% of $15.0 billion through September; in FY2023–FY2025 it had obligated 75% by September" in body
+    assert "has obligated 35% of $4.0 billion through September; in FY2023–FY2025 it had obligated 75% by September" in body
+    assert not f["held_back"]
 
 
 def test_negative_base_is_never_listed():
@@ -219,3 +220,55 @@ def test_methods_parentheses_balance():
     """A bullet once lost the ")" after its link; the page showed "(sf133_digest/facts.py" with no closing bracket."""
     prose = re.sub(r"\]\([^)]*\)", "]", (ROOT / "methods/sf133.md").read_text(encoding="utf-8"))
     assert prose.count("(") == prose.count(")")
+
+
+def gpo_lines():
+    """The Government Publishing Office Revolving Fund (04-4505) at September, from OMB's own FY2023-FY2026 workbooks
+    (rows 8691/8692/8688 of FY2026_SF133_MONTHLY_Legislative_Branch.xlsx, Raw Data sheet, AMT4). In FY2026 the
+    workbook carries a +$13,513,288,385.04 change in uncollected customer payments (line 1801), so resources read $15.4
+    billion against $1.7 billion a year earlier; it would have printed as 'obligated 9%' and 'unobligated up $13.6B'."""
+    real = {2023: (1205736635.25, 1636046986.46, 430310351.21, 1254876461.65),
+            2024: (1395432739.16, 1767191763.28, 371759024.12, 1310832183.77),
+            2025: (1302161961.72, 1705509327.19, 403347365.47, 1413911852.63),
+            2026: (1390219678.56, 15377088080.75, 13986868402.19, 1365494795.05)}
+    rows = []
+    for fy, (obl, tbr, unob, outl) in real.items():
+        rows += account(fy, "04", "4505", obl, tbr, unob, outl, title="Government Printing Office Revolving Fund",
+                        agency="Legislative Branch")
+    return rows
+
+
+def test_gpo_september_2026_jump_is_held_back_not_printed():
+    f = facts.compute(frame(gpo_lines()), 2026, "sep")
+    assert f["jump_flagged"] == ["04|4505"]
+    assert "04|4505" in f["held_back"] and len(f["held_back"]["04|4505"]["why"]) == 2
+    assert not f["sections"]["pace"]["slow"] and not f["sections"].get("unobligated", {}).get("up")
+    body = render.body(f)
+    assert "04-4505" not in body and "Government Printing Office" not in body
+
+
+def test_gpo_released_by_allow_prints_as_before():
+    f = facts.compute(frame(gpo_lines()), 2026, "sep", allow=["04|4505"])
+    assert f["held_back"] == {} and f["jump_flagged"] == []
+    assert f["sections"]["pace"]["slow"][0]["k"] == "04|4505"
+
+
+def test_guard_ignores_ordinary_growth_and_small_accounts():
+    rows = []
+    for fy, tbr in ((2025, 1 * B), (2026, 4 * B)):                 # 4x: under the 5x line
+        rows += account(fy, "12", "1111", 0.5 * B, tbr, 0.5 * B, 0.5 * B)
+    for fy, tbr in ((2025, 0.01 * B), (2026, 0.5 * B)):            # 50x but under $1B
+        rows += account(fy, "13", "2222", 0.1 * B, tbr, 0.1 * B, 0.1 * B)
+    assert facts.compute(frame(rows), 2026, "sep")["jump_flagged"] == []
+
+
+def test_send_is_refused_while_a_listed_account_is_held(monkeypatch, tmp_path):
+    f = facts.compute(frame(gpo_lines()), 2026, "sep")
+    e = {"facts": f, "subject": "s", "body": "b", "edition": "2026-09"}
+    monkeypatch.setattr(run, "build", lambda *a, **k: e)
+    monkeypatch.setattr(run.data, "head_revision", lambda: "abc")
+    monkeypatch.setattr(run.data, "read_workbooks", lambda rev: None)
+    monkeypatch.setattr(run.data, "newest_month", lambda wb: (2026, "sep"))
+    monkeypatch.setattr(run.data, "months_published", lambda wb: {2026: {"months": ["sep"]}})
+    monkeypatch.setattr(run.data, "first_seen", lambda m, h: {"date": run.dt.datetime.now(run.dt.timezone.utc)})
+    assert run.main(["--mode", "send", "--out", str(tmp_path), "--root", str(tmp_path)]) == 2

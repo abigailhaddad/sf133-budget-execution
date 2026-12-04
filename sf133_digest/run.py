@@ -39,13 +39,13 @@ def parse_month(s: str) -> tuple[int, str]:
     return (y + 1 if m >= 10 else y), mon
 
 
-def build(fy: int, month: str, revision: str, workbooks, cache: Path) -> dict:
+def build(fy: int, month: str, revision: str, workbooks, cache: Path, allow: tuple | list = ()) -> dict:
     years = list(range(fy - facts.PACE_YEARS, fy + 1))
     lines = data.read_lines(revision, years, cache)
     pub = data.months_published(workbooks)
     missing = {"cur": pub.get(fy, {}).get("missing", {}).get(month, []),
                "prev": pub.get(fy - 1, {}).get("missing", {}).get(month, [])}
-    f = facts.compute(lines, fy, month, missing)
+    f = facts.compute(lines, fy, month, missing, allow=allow)
     f["revision"] = revision
     return {"facts": f, "subject": render.subject(f), "body": render.body(f), "edition": f["edition"]}
 
@@ -57,6 +57,9 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, default=Path("out"))
     ap.add_argument("--cache", type=Path, default=Path("data/hf"))
     ap.add_argument("--root", type=Path, default=Path("."), help="repo root holding posts/")
+    ap.add_argument("--allow-jump", action="append", default=[], metavar="OWNER|ACCOUNT",
+                    help="release an account (e.g. 04|4505) from the implausible-jump guard after checking it against "
+                         "the source; without this the account is left out of the email and send is refused")
     ap.add_argument("--preview-to", action="append", default=[])
     ap.add_argument("--example", action="store_true",
                     help="label the draft as an example (subject and edition), so it never counts as the real one")
@@ -90,12 +93,19 @@ def main(argv=None) -> int:
         ap.error(f"refusing to send {ed}: only the newest month, unsent and first seen under {MAX_AGE_DAYS} days ago, "
                  "is ever sent")
 
-    e = build(*target, head, workbooks, a.cache)
+    e = build(*target, head, workbooks, a.cache, a.allow_jump)
     e["facts"]["first_seen"] = seen if target == newest else None
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / f"{ed}_facts.json").write_text(json.dumps(e["facts"], indent=1, default=str))
     (a.out / f"{ed}_sf133.md").write_text(e["subject"] + "\n\n" + e["body"])
     log({"file": str(a.out / f"{ed}_sf133.md"), "subject": e["subject"]})
+    held = e["facts"].get("held_back") or {}
+    if held:
+        log({"held_back_implausible_jump": held})
+        if a.mode == "send":
+            log({"refused": f"not sending {ed}: {', '.join(held)} would have been in the email but jumped past last "
+                            "year's figures. Check the source, then rerun with --allow-jump for each one you released."})
+            return 2
     if a.mode != "dry-run":
         from topic_mail import send
         subject = (t("example_prefix") if a.example else "") + e["subject"]
