@@ -20,6 +20,8 @@ BASE_MIN = 1e8       # and the earlier year must be at least $100 million, so a 
 PACE_RESOURCES_MIN = 1e9   # pace: total budgetary resources of at least $1 billion in this year and each year compared
 PACE_GAP = 0.20      # pace: at least 20 percentage points outside the range of the earlier years
 PACE_YEARS = 3       # pace: compare with up to this many earlier fiscal years (at least 2 must have the month)
+JUMP_RESOURCES_X = 5   # guard: total budgetary resources at least 5x the same month last year (and >= BIG) ...
+JUMP_UNOBLIGATED_X = 10  # ... or an unobligated balance at least 10x last year's (and >= BIG): held for a person to check
 SHOW = 1             # accounts per direction in each section (plus the largest dollar change)
 NONFIN = "NON-FINANCING ACCOUNTS"
 
@@ -125,11 +127,49 @@ def _pace(acc: pd.DataFrame, fy: int) -> list[dict]:
     return out
 
 
-def compute(lines: pd.DataFrame, fy: int, month: str, missing_workbooks: dict | None = None) -> dict:
-    """lines: the lines table for fiscal years fy-PACE_YEARS..fy (data.LINES_USED only)."""
+def implausible_jumps(acc: pd.DataFrame, fy: int) -> dict[tuple, list[str]]:
+    """Accounts whose FY `fy` figures jumped so far past last year's that a person should look before we print them.
+
+    The reports are what agencies certify, and an agency can key a wrong number (FY2026 September: the Government
+    Publishing Office Revolving Fund reported a +$13.5 billion change in uncollected customer payments, which made its
+    resources $15.4 billion against $1.7 billion a year earlier, 9x). Real jumps (a new appropriation) trip this too,
+    so it only holds an account back; allow=... in compute() releases it."""
+    cur = acc[acc["fiscal_year"] == fy].set_index("k")
+    prev = acc[acc["fiscal_year"] == fy - 1].set_index("k")
+    out = {}
+    for k in cur.index.intersection(prev.index):
+        why = []
+        for col, x, label in (("resources", JUMP_RESOURCES_X, "total budgetary resources"),
+                              ("unobligated", JUMP_UNOBLIGATED_X, "unobligated balance")):
+            a, b = cur.at[k, col], prev.at[k, col]
+            if pd.notna(a) and pd.notna(b) and b > 0 and a >= BIG and a >= x * b:
+                why.append(f"{label} ${a / 1e9:,.1f} billion, {a / b:.1f}x last year's ${b / 1e9:,.2f} billion")
+        if why:
+            out[k] = why
+    return out
+
+
+def compute(lines: pd.DataFrame, fy: int, month: str, missing_workbooks: dict | None = None,
+            allow: tuple | list = ()) -> dict:
+    """lines: the lines table for fiscal years fy-PACE_YEARS..fy (data.LINES_USED only).
+
+    allow: account keys like "04|4505" that a person checked and released from the implausible-jump guard."""
     acc = accounts(lines, month)
     acc["k"] = list(zip(acc["owner"], acc["account_code"]))
     nm = names(lines)
+    f = _assemble(acc, lines, nm, fy, month, missing_workbooks)
+    flagged = {k: why for k, why in implausible_jumps(acc, fy).items() if "|".join(k) not in set(allow)}
+    held = {}
+    if flagged:
+        used = set(f["names"])
+        held = {"|".join(k): {"why": why, **nm[k]} for k, why in flagged.items() if "|".join(k) in used}
+        f = _assemble(acc[~acc["k"].isin(list(flagged))], lines, nm, fy, month, missing_workbooks)
+    f["held_back"] = held          # flagged accounts the email would have printed, now left out
+    f["jump_flagged"] = sorted("|".join(k) for k in flagged)
+    return f
+
+
+def _assemble(acc: pd.DataFrame, lines: pd.DataFrame, nm: dict, fy: int, month: str, missing_workbooks) -> dict:
     cur, prev = acc[acc["fiscal_year"] == fy], acc[acc["fiscal_year"] == fy - 1]
     stamp = lines.groupby("fiscal_year")["source_updated"].max()
     stamp_min = lines.groupby("fiscal_year")["source_updated"].min()
