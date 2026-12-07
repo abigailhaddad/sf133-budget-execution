@@ -4,7 +4,7 @@ The scripts that do (check_updates.py, download_changed.py) pass what they fetch
 functions, which is what the tests exercise.
 
 How a change is detected. OMB's page for each fiscal year is plain HTML with one link per workbook.
-The page says "last updated on YYYY-MM-DD", and each workbook link carries a version number
+The page says "last updated on YYYY-MM-DD" (older years: "last updated on Jun 17, 2025"), and each workbook link carries a version number
 (data-linked-resource-version) that goes up when OMB replaces the file. One request per fiscal year
 is enough to see what changed.
 """
@@ -17,7 +17,7 @@ from urllib.parse import urljoin
 PAGE_BASE = "https://portal.max.gov/portal/document/SF133/Budget/"
 PAGE_NAME = "FY%%20%d%%20-%%20SF%%20133%%20Reports%%20on%%20Budget%%20Execution%%20and%%20Budgetary%%20Resources.html"
 MONTHLY_NAME = re.compile(r"^FY(\d{4})_SF133_MONTHLY_.+\.xlsx$")
-UPDATED = re.compile(r"last updated on (\d{4}-\d{2}-\d{2})", re.I)
+UPDATED = re.compile(r"last updated on (\d{4}-\d{2}-\d{2}|[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4})", re.I)
 MONTH_ORDER = ["oct", "nov", "dec", "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep"]
 LINE_COLS = ["fiscal_year", "source_file", "source_row"]
 
@@ -30,6 +30,16 @@ def current_fiscal_year(today=None):
     """The federal fiscal year runs October to September and is named for the year it ends in."""
     today = today or dt.date.today()
     return today.year + (1 if today.month >= 10 else 0)
+
+
+def _iso_date(s):
+    """The page's date as YYYY-MM-DD, or None if it is not a real date."""
+    for text, fmt in ((s, "%Y-%m-%d"), (s.replace(".", ""), "%b %d, %Y"), (s, "%B %d, %Y")):
+        try:
+            return dt.datetime.strptime(text, fmt).date().isoformat()
+        except ValueError:
+            pass
+    return None
 
 
 class _Links(HTMLParser):
@@ -67,7 +77,7 @@ def parse_fy_page(page_html, fy, url=None):
             "version": _int(a.get("data-linked-resource-version")),
             "resource_id": a.get("data-linked-resource-id"),
         }
-    return {"fiscal_year": int(fy), "last_updated": m.group(1) if m else None, "files": files}
+    return {"fiscal_year": int(fy), "last_updated": _iso_date(m.group(1)) if m else None, "files": files}
 
 
 def _int(v):

@@ -133,6 +133,21 @@ def test_years_whose_workbooks_use_other_names_are_reported_not_refreshed():
     assert any("by hand" in w for w in res["warnings"])
 
 
+@pytest.mark.parametrize("written", ["Jun 17, 2025", "June 17, 2025", "Jun. 17, 2025", "2025-06-17"])
+def test_the_update_date_is_read_however_the_page_writes_it(written):
+    assert lib.parse_fy_page(f"<p>Resources last updated on {written}</p>", 2024)["last_updated"] == "2025-06-17"
+
+
+def test_an_older_years_page_with_numbered_workbooks_is_not_a_layout_problem():
+    # FY2024's page, 2026-12-07: a written-out date and workbooks named by number, so no monthly links.
+    page_html = '<p>Resources last updated on Jun 17, 2025</p><a href="/a/2438300620.xlsx">x</a>'
+    for stamped, told in (("2025-06-17", False), ("2025-01-01", True)):
+        res = cu.check([2024], {2024: {"2438300620.xlsx"}}, {2024: stamped}, None, lambda fy: (200, page_html),
+                       today=dt.date(2026, 12, 7))
+        assert res["problems"] == [] and res["changed"] == []
+        assert any("by hand" in w for w in res["warnings"]) is told
+
+
 # ---- robots.txt and blocks ---------------------------------------------------------------------
 
 def test_robots_that_disallow_everything_stop_the_run(monkeypatch):
