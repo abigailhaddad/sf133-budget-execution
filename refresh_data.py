@@ -27,7 +27,9 @@ def parse_changed(raw_dir, changed, out_dir, schema_from):
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    schema = pq.read_schema(schema_from)
+    # Types come from the published table, "required" does not: DuckDB marks a column that happens to
+    # have no nulls as required, and a new year has months nobody has reported yet.
+    schema = pa.schema([f.with_nullable(True) for f in pq.read_schema(schema_from)])
     parts, reports, counts = [], [], {}
     for c in changed:
         fy, name = int(c["fiscal_year"]), c["name"]
