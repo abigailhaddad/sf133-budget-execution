@@ -321,6 +321,25 @@ def test_a_new_workbook_is_added_in_order(tmp_path):
     assert len(wb) == 5
 
 
+def test_a_month_the_new_year_has_not_reported_is_null(tmp_path):
+    """The published table is written by merge_lines, and DuckDB marks a column with no nulls as
+    required. A new fiscal year has months with no value at all, which must still go in as null."""
+    pub, raw = _build_published(tmp_path)
+    published = tmp_path / "published.parquet"
+    rd.merge_lines(pub / "sf133_lines.parquet", [], [], published)
+
+    name = "FY2027_SF133_MONTHLY_Alpha.xlsx"
+    (raw / "2027").mkdir()
+    make_workbook(raw / "2027" / name, [row("Alpha", "Bur", "11-0000 /X - Acct Alpha", 2500, 7, None)])
+    parts, _, _ = rd.parse_changed(raw, [{"fiscal_year": 2027, "name": name}], tmp_path / "parts", published)
+    out = tmp_path / "m.parquet"
+    rd.merge_lines(published, parts, [(2027, name)], out)
+
+    new = pd.read_parquet(out).query("fiscal_year == 2027")
+    assert new["nov"].tolist() == [7]
+    assert new["dec"].isna().all()
+
+
 # ---- the guard ---------------------------------------------------------------------------------
 
 def _summary(lines, accounts=None, fp=None):
